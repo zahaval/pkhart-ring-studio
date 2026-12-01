@@ -182,6 +182,11 @@ img{display:block}
 .modal-bg.open{display:flex}
 .modal{background:#fff; border:1px solid var(--ink); max-width:480px; width:100%; padding:32px; max-height:86vh; overflow:auto}
 .modal h2{font-size:30px}
+/* the written sheet shown when the page is opened from a ring's own link (the link an order carries) */
+.sheet{border:1px solid var(--ink); padding:18px 20px 16px; margin:0 0 32px}
+.sheet h2{font-family:var(--sans); font-size:11px; font-weight:500; letter-spacing:.18em; text-transform:uppercase}
+.sheet dl{display:grid; grid-template-columns:auto 1fr; gap:6px 20px; margin:12px 0 0; font-size:14px}
+.sheet dt{color:var(--ink-3)} .sheet dd{margin:0}
 .spec{white-space:pre-wrap; background:var(--mist); padding:14px 16px; font-size:13px; margin:18px 0; line-height:1.65}
 .modal .actions{display:flex; gap:8px; flex-wrap:wrap}
 
@@ -215,6 +220,7 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
   </section>
 
   <section class="panel">
+    <div class="sheet" id="sheet" hidden><h2>This ring</h2><dl id="sheetList"></dl></div>
     <h1>Birthstone Ring</h1>
     <p class="lede">Made to order in 14k. A birthstone for each wrap, and a diamond to finish.</p>
 
@@ -355,11 +361,24 @@ const okPick = p => p === null || (Number.isInteger(p) && p >= 0 && p < STONE_BA
 /* Does the bottom stone lie sideways? Emerald, oval and pear share one setting; the heart has its own. */
 const sideKey = b => cutOf(b.cut).own ? 'heartSide' : 'side';
 const lies = b => cutOf(b.cut).turns && b[sideKey(b)] === true;
+/* A ring can be written as a short code and carried in a link (?ring=...): an order holds that link, and opening it shows the exact ring. */
+function fromLink(){
+  try {
+    const c = new URLSearchParams(location.search).get('ring');
+    if (!c) return null;
+    const [metal, count, picks, twins, on, cut, size, flags, ring] = c.split('-');
+    return {code: c, metal, count: +count, picks: [...picks].map(ch => ch === 'x' ? null : parseInt(ch, 36)), twins: [...twins].map(ch => ch === '1'),
+            bottom: {on: on === '1', cut, size, side: flags[0] === '1', heartSide: flags[1] === '1', lab: flags[2] === '1'},
+            open: -1, size: /^(?:[4-9](?:\.5)?|10)$/.test(ring) ? ring : ''};
+  } catch (e) { return null; }
+}
+const LINK = fromLink();
+let linkCode = null;                   // the code of the ring the link showed, while the page still shows that ring
 let state = load();
 function load(){
   const d = JSON.parse(JSON.stringify(DEFAULTS));
   try {
-    const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+    const s = LINK || JSON.parse(localStorage.getItem(STORE) || 'null');
     if (!s) return d;
     if (METALS[s.metal]) d.metal = s.metal;
     if (Number.isInteger(s.count) && s.count >= 1 && s.count <= MAX_WRAPS) d.count = s.count;
@@ -373,7 +392,11 @@ function load(){
   } catch (e) {}
   return d;
 }
-function save(){ try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} renderSheet(); }
+function ringCode(){ const b = state.bottom;
+  return [state.metal, state.count, state.picks.map(p => p === null ? 'x' : p.toString(36)).join(''), state.twins.map(t => t ? 1 : 0).join(''),
+          b.on ? 1 : 0, b.cut, b.size, '' + (b.side ? 1 : 0) + (b.heartSide ? 1 : 0) + (b.lab ? 1 : 0), state.size].join('-'); }
+const ringLink = () => location.origin + location.pathname + '?ring=' + ringCode();
 
 const $ = s => ROOT.querySelector(s);
 const el = (tag, cls, parent, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; };
@@ -643,6 +666,20 @@ const wrapLine = i => { const p = state.picks[i];
 const bottomLine = () => { const b = state.bottom;
   return !b.on ? 'None' : cutOf(b.cut).name + '-cut ' + (b.lab ? 'lab-grown' : 'natural') + ' diamond, ' + caratOf(b.size).label +
     (cutOf(b.cut).turns ? (lies(b) ? ', set sideways' : ', set upright') : ''); };
+/* Opened from a ring's link: the ring as written, beside its picture, for as long as the page still shows that ring. */
+function renderSheet(){
+  const box = $('#sheet');
+  if (!linkCode || !box) return;
+  box.hidden = ringCode() !== linkCode;
+  if (box.hidden || box.dataset.done) return;
+  const rows = [['Metal', METALS[state.metal].label], ['Wraps', state.count]];
+  for (let i = 0; i < state.count; i++) rows.push(['Wrap ' + (i + 1), wrapLine(i)]);
+  rows.push(['Bottom stone', bottomLine()], ['Ring size', state.size]);
+  const dl = $('#sheetList');
+  rows.forEach(([k, v]) => { const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = k; dd.textContent = v; dl.append(dt, dd); });
+  box.dataset.done = '1';
+}
 function buildSpec(){
   const lines = ['CUSTOM BIRTHSTONE RING — design request', ''];
   lines.push('Metal: ' + METALS[state.metal].label);
@@ -650,6 +687,7 @@ function buildSpec(){
   for (let i = 0; i < state.count; i++) lines.push('Wrap ' + (i + 1) + ': ' + wrapLine(i));
   lines.push('Bottom stone: ' + bottomLine());
   lines.push('Ring size: ' + state.size);
+  lines.push('', 'See this ring: ' + ringLink());
   lines.push('', 'Designed in the PK HART Birthstone Ring Studio.');
   return lines.join('\n');
 }
@@ -677,6 +715,7 @@ function orderDetails(){
   d['Bottom stone'] = bottomLine();
   if (!state.bottom.lab && SHOP.naturalGrade) d['Diamond quality'] = SHOP.naturalGrade;
   d['Ring size'] = state.size;
+  d['_Ring picture'] = ringLink();   // for the jeweller: opens this exact ring. A leading underscore keeps it out of the shopper's checkout.
   return d;
 }
 async function addToBag(v){
@@ -721,5 +760,6 @@ $('#btnCopy').addEventListener('click', async () => {
 });
 
 render();
+if (LINK && ringCode() === LINK.code){ linkCode = LINK.code; renderSheet(); }   // a link that does not read back whole gets no sheet
 </script>
 </html>
