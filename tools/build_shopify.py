@@ -85,7 +85,7 @@ liquid_data = """{
   "heading": {{ section.settings.heading | json }},
   "lede": {{ section.settings.lede | json }},
   "naturalGrade": {{ section.settings.natural_grade | json }},
-  "variants": { {%- for v in pkh_product.variants -%}{%- if v.sku != blank -%}{{ v.sku | remove_first: 'PKH-BWR-' | json }}:{"id":{{ v.id }},"price":{{ v.price }}}{%- unless forloop.last -%},{%- endunless -%}{%- endif -%}{%- endfor -%} },
+  "variants": { {%- assign pkh_first = true -%}{%- for v in pkh_product.variants -%}{%- assign pkh_key = v.sku | remove_first: 'PKH-BWR-' -%}{%- if v.sku == blank and v.option1 contains ' ct' -%}{%- assign pkh_kind = v.option1 | slice: 0 -%}{%- assign pkh_words = v.option1 | split: ' ' -%}{%- assign pkh_at = pkh_words.size | minus: 2 -%}{%- assign pkh_carat = pkh_words[pkh_at] | remove: '.' -%}{%- assign pkh_group = 'B' -%}{%- if v.option3 == '4 to 7' -%}{%- assign pkh_group = 'A' -%}{%- endif -%}{%- assign pkh_key = pkh_kind | append: pkh_carat | append: '-' | append: v.option2 | append: 'W-' | append: pkh_group -%}{%- endif -%}{%- if pkh_key != blank -%}{%- unless pkh_first -%},{%- endunless -%}{{ pkh_key | json }}:{"id":{{ v.id }},"price":{{ v.price }}}{%- assign pkh_first = false -%}{%- endif -%}{%- endfor -%} },
   "assets": { {%- for f in pkh_files -%}{{ f | json }}:{{ 'pkh-ring-' | append: f | asset_url | json }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} }
 }"""
 schema = {
@@ -101,7 +101,7 @@ schema = {
 }
 section = ("{%- comment -%}\n  PK HART - Birthstone Ring Studio. Built by tools/build_shopify.py from the studio's index.html:\n"
   "  change it there and rebuild, not here. Prices are not in this file: they are the prices of the\n"
-  "  ring product's variants, matched by SKU (PKH-BWR-<N|L><030|070|100>-<wraps>W-<A|B>).\n{%- endcomment -%}\n"
+  "  ring product's variants, matched by SKU (PKH-BWR-<N|L><030|070|100>-<wraps>W-<A|B>) or, where a variant\n  has no SKU, by its three options (Bottom diamond \"Natural 0.30 ct\", Wraps \"3\", Ring size \"4 to 7\").\n{%- endcomment -%}\n"
   "{%- assign pkh_product = section.settings.product | default: product -%}\n"
   "{%- assign pkh_files = \"" + ','.join(names) + "\" | split: ',' -%}\n"
   + page('{{ section.id | json }}', '{{ section.id }}', '{{ section.settings.sticky_top }}', liquid_data, '{% raw %}', '{% endraw %}')
