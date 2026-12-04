@@ -7,7 +7,7 @@ Writes a theme-shaped folder into OUT_DIR:
   theme/templates/product.ring-studio.json  a product template that holds only that section
   theme/assets/pkh-ring-*.png|jpg           every image, renamed flat (theme assets cannot sit in folders)
 With PRICES_JSON (kept outside this public repo) it also writes:
-  product-import.csv                        the draft product and its 60 priced variants, for Shopify's product import
+  product-import.csv                        the draft product: one variant at each price a ring can come to, for Shopify's product import
   ../shop-preview.html next to index.html   a local test page with a stand-in store header and cart
 
 index.html stays the single source: edit it, then run this again.
@@ -85,23 +85,37 @@ liquid_data = """{
   "heading": {{ section.settings.heading | json }},
   "lede": {{ section.settings.lede | json }},
   "naturalGrade": {{ section.settings.natural_grade | json }},
-  "variants": { {%- assign pkh_first = true -%}{%- for v in pkh_product.variants -%}{%- assign pkh_key = v.sku | remove_first: 'PKH-BWR-' -%}{%- if v.sku == blank and v.option1 contains ' ct' -%}{%- assign pkh_kind = v.option1 | slice: 0 -%}{%- assign pkh_words = v.option1 | split: ' ' -%}{%- assign pkh_at = pkh_words.size | minus: 2 -%}{%- assign pkh_carat = pkh_words[pkh_at] | remove: '.' -%}{%- assign pkh_group = 'B' -%}{%- if v.option3 == '4 to 7' -%}{%- assign pkh_group = 'A' -%}{%- endif -%}{%- assign pkh_key = pkh_kind | append: pkh_carat | append: '-' | append: v.option2 | append: 'W-' | append: pkh_group -%}{%- endif -%}{%- if pkh_key != blank -%}{%- unless pkh_first -%},{%- endunless -%}{{ pkh_key | json }}:{"id":{{ v.id }},"price":{{ v.price }}}{%- assign pkh_first = false -%}{%- endif -%}{%- endfor -%} },
+  "prices": {"base": {"N030": {{ section.settings.price_n030 | json }}, "N070": {{ section.settings.price_n070 | json }}, "N100": {{ section.settings.price_n100 | json }}, "L030": {{ section.settings.price_l030 | json }}, "L070": {{ section.settings.price_l070 | json }}, "L100": {{ section.settings.price_l100 | json }}},
+             "upsize": {{ section.settings.upsize | default: 0 | json }}, "plain": {{ section.settings.plain_off | default: 0 | json }}, "twin": {{ section.settings.twin_add | default: 0 | json }}},
+  "levels": { {%- for v in pkh_product.variants -%}"{{ v.price }}":{{ v.id }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} },
   "assets": { {%- for f in pkh_files -%}{{ f | json }}:{{ 'pkh-ring-' | append: f | asset_url | json }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} }
 }"""
+CARAT_LABELS = [('030', '0.30 ct'), ('070', '0.70 ct'), ('100', '1.00 ct')]
+def price_settings():
+    rows = [{"type": "header", "content": "Prices"},
+            {"type": "paragraph", "content": "Each line is the price for 1, 2, 3, 4 and 5 wraps at ring sizes 4 to 7, with one stone on every wrap. The bag needs the ring product to have a variant at the price a ring comes to: a ring with no such variant is requested by email instead."}]
+    for key, label in (('natural', 'Natural'), ('lab', 'Lab-grown')):
+        for cid, clabel in CARAT_LABELS:
+            row = {"type": "text", "id": f"price_{key[0]}{cid}", "label": f"{label} {clabel}"}
+            if prices: row["default"] = ', '.join(str(n) for n in prices[key][cid])
+            rows.append(row)
+    for sid, label, key in (('upsize', 'Sizes 7.5 to 10 add', 'upsize'), ('plain_off', 'A plain wrap (no stone) takes off', 'plain'), ('twin_add', 'A second stone on a wrap adds', 'twin')):
+        rows.append({"type": "number", "id": sid, "label": label, "default": prices[key] if prices else 0})
+    return rows
 schema = {
   "name": "Birthstone Ring Studio", "tag": "section", "class": "pkh-ring-studio-section",
   "settings": [
-    {"type": "product", "id": "product", "label": "Ring product", "info": "The product whose variants hold the prices. Leave empty on a product template: the page's own product is used."},
+    {"type": "product", "id": "product", "label": "Ring product", "info": "The product whose variants are the price levels the bag charges. Leave empty on a product template: the page's own product is used."},
     {"type": "text", "id": "heading", "label": "Heading", "default": "Birthstone Ring"},
     {"type": "text", "id": "lede", "label": "Line under the heading", "default": "Made to order in 14k. A birthstone for each wrap, and a diamond to finish."},
     {"type": "text", "id": "natural_grade", "label": "Natural diamond quality", "info": "Added to the order for natural diamonds.", "default": "F-G colour, SI1 clarity"},
     {"type": "range", "id": "sticky_top", "label": "Space for a sticky header", "min": 0, "max": 200, "step": 4, "default": 0, "unit": "px"}
-  ],
+  ] + price_settings(),
   "presets": [{"name": "Birthstone Ring Studio"}]
 }
 section = ("{%- comment -%}\n  PK HART - Birthstone Ring Studio. Built by tools/build_shopify.py from the studio's index.html:\n"
-  "  change it there and rebuild, not here. Prices are not in this file: they are the prices of the\n"
-  "  ring product's variants, matched by SKU (PKH-BWR-<N|L><030|070|100>-<wraps>W-<A|B>) or, where a variant\n  has no SKU, by its three options (Bottom diamond \"Natural 0.30 ct\", Wraps \"3\", Ring size \"4 to 7\").\n{%- endcomment -%}\n"
+  "  change it there and rebuild, not here. The price table is this section's settings (theme editor, Prices).\n"
+  "  The studio works a ring's price out from it and puts in the bag the ring product's variant at that exact price.\n{%- endcomment -%}\n"
   "{%- assign pkh_product = section.settings.product | default: product -%}\n"
   "{%- assign pkh_files = \"" + ','.join(names) + "\" | split: ',' -%}\n"
   + page('{{ section.id | json }}', '{{ section.id }}', '{{ section.settings.sticky_top }}', liquid_data, '{% raw %}', '{% endraw %}')
@@ -112,32 +126,38 @@ section = ("{%- comment -%}\n  PK HART - Birthstone Ring Studio. Built by tools/
 print('section', len(section.encode()), 'bytes;', len(names), 'images')
 
 if prices:
-    DIAMONDS = [('N', 'natural', 'Natural'), ('L', 'lab', 'Lab-grown')]
-    CARATS = [('030', '0.30 ct'), ('070', '0.70 ct'), ('100', '1.00 ct')]
-    SIZES = [('A', '4 to 7', 0), ('B', '7.5 to 10', prices['upsize'])]
-    rows, variants = [], {}
-    for code, key, label in DIAMONDS:
-        for cid, clabel in CARATS:
+    # every price a ring can come to must have a variant; the list runs a little wider than that, in the same steps
+    reach = set()
+    for key in ('natural', 'lab'):
+        for cid, _ in CARAT_LABELS:
             for w in range(1, 6):
-                for scode, slabel, extra in SIZES:
-                    sku = f'{code}{cid}-{w}W-{scode}'; price = prices[key][cid][w - 1] + extra
-                    variants[sku] = {'id': 40000000000 + len(variants), 'price': price * 100}
-                    rows.append((f'{label} {clabel}', str(w), slabel, 'PKH-BWR-' + sku, price))
-    head = ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Type', 'Tags', 'Published', 'Option1 Name', 'Option1 Value', 'Option2 Name', 'Option2 Value',
-            'Option3 Name', 'Option3 Value', 'Variant SKU', 'Variant Inventory Policy', 'Variant Fulfillment Service', 'Variant Price',
+                for big in (0, prices['upsize']):
+                    for plain in range(w + 1):
+                        for twin in range(w + 1 - plain):
+                            reach.add(prices[key][cid][w - 1] + big - plain * prices['plain'] + twin * prices['twin'])
+    step, lo, hi = prices['level_step'], prices['level_from'], prices['level_to']
+    levels = list(range(lo, hi + 1, step))
+    missing = sorted(reach - set(levels))
+    assert not missing, f'no price level for {missing}'
+    assert len(levels) <= 100, len(levels)
+    variants = {str(n * 100): 40000000000 + i for i, n in enumerate(levels)}
+    head = ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Type', 'Tags', 'Published', 'Option1 Name', 'Option1 Value',
+            'Variant SKU', 'Variant Inventory Policy', 'Variant Fulfillment Service', 'Variant Price',
             'Variant Requires Shipping', 'Variant Taxable', 'Status']
     body = ('<p>A wrap ring made to order in 14k gold: a birthstone for each wrap, and a diamond to finish.</p>'
             '<p>Natural diamonds are F-G colour, SI1 clarity. Lab-grown diamonds are available.</p>')
     with open(out / 'product-import.csv', 'w', newline='') as f:
         w = csv.writer(f); w.writerow(head)
-        for i, (o1, o2, o3, sku, price) in enumerate(rows):
+        for i, n in enumerate(levels):
             first = i == 0
             w.writerow(['birthstone-wrap-ring', 'Birthstone Wrap Ring' if first else '', body if first else '', 'PK Hart' if first else '', 'Ring' if first else '',
-                        'ring-studio' if first else '', 'FALSE' if first else '', 'Bottom diamond' if first else '', o1, 'Wraps' if first else '', o2,
-                        'Ring size' if first else '', o3, sku, 'continue', 'manual', f'{price:.2f}', 'TRUE', 'TRUE', 'draft' if first else ''])
+                        'ring-studio' if first else '', 'FALSE' if first else '', 'Price' if first else '', f'${n:,}',
+                        '', 'continue', 'manual', f'{n:.2f}', 'TRUE', 'TRUE', 'draft' if first else ''])
     mock = {'cartAddUrl': '/cart/add.js', 'cartUrl': '#bag', 'currency': 'USD', 'heading': 'Birthstone Ring',
             'lede': 'Made to order in 14k. A birthstone for each wrap, and a diamond to finish.', 'naturalGrade': 'F-G colour, SI1 clarity',
-            'variants': variants,
+            'prices': {'base': {k[0].upper() + c: prices[k][c] for k in ('natural', 'lab') for c, _ in CARAT_LABELS},
+                       'upsize': prices['upsize'], 'plain': prices['plain'], 'twin': prices['twin']},
+            'levels': variants,
             'assets': {n: 'img/' + n.replace('-', '/', 2) if n != 'bottom-shadow.png' else 'img/bottom/shadow.png' for n in names}}
     preview = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shop preview (local test only)</title>
@@ -153,4 +173,4 @@ select{font-size:40px} p{margin:60px} *{box-sizing:content-box}
 window.fetch = (url, opt) => String(url).includes('/cart/add') ? (window.__cart.push(JSON.parse(opt.body)), Promise.resolve(new Response('{}', {status:200}))) : realFetch(url, opt);</script>
 """ + page('"test"', 'test', 72, json.dumps(mock), '', '') + '<footer style="height:300px;background:#eee">Stand-in store footer</footer></html>\n'
     (REPO / 'shop-preview.html').write_text(preview)
-    print('csv rows', len(rows), '; preview written')
+    print('csv rows', len(levels), f'(${lo:,} to ${hi:,}); reachable prices', len(reach), f'(${min(reach):,} to ${max(reach):,}); preview written')
