@@ -107,8 +107,8 @@ schema = {
   "settings": [
     {"type": "product", "id": "product", "label": "Ring product", "info": "The product whose variants are the price levels the bag charges. It must carry the tag ring-studio: any other product shows prices but sends a request instead of filling the bag. Leave empty on a product template: the page's own product is used."},
     {"type": "text", "id": "heading", "label": "Heading", "default": "Birthstone Ring"},
-    {"type": "text", "id": "lede", "label": "Line under the heading", "default": "Made to order in 14k. A birthstone for each wrap, and a diamond to finish."},
-    {"type": "text", "id": "natural_grade", "label": "Natural diamond quality", "info": "Added to the order for natural diamonds.", "default": "F-G colour, SI1 clarity"},
+    {"type": "text", "id": "lede", "label": "Line under the heading", "default": "Made to order in 14K gold with natural gemstones and your choice of natural or lab diamonds."},
+    {"type": "text", "id": "natural_grade", "label": "Natural diamond quality", "info": "Shown beside the natural diamond and added to the order.", "default": "F-G color, SI1 clarity"},
     {"type": "range", "id": "sticky_top", "label": "Space for a sticky header", "min": 0, "max": 200, "step": 4, "default": 0, "unit": "px"}
   ] + price_settings(),
   "presets": [{"name": "Birthstone Ring Studio"}]
@@ -145,7 +145,7 @@ if prices:
             'Variant SKU', 'Variant Inventory Policy', 'Variant Fulfillment Service', 'Variant Price',
             'Variant Requires Shipping', 'Variant Taxable', 'Status']
     body = ('<p>A wrap ring made to order in 14k gold: a birthstone for each wrap, and a diamond to finish.</p>'
-            '<p>Natural diamonds are F-G colour, SI1 clarity. Lab-grown diamonds are available.</p>')
+            '<p>Natural diamonds are F-G color, SI1 clarity. Lab-grown diamonds are available.</p>')
     with open(out / 'product-import.csv', 'w', newline='') as f:
         w = csv.writer(f); w.writerow(head)
         for i, n in enumerate(levels):
@@ -154,7 +154,7 @@ if prices:
                         'ring-studio' if first else '', 'FALSE' if first else '', 'Price' if first else '', f'${n:,}',
                         '', 'continue', 'manual', f'{n:.2f}', 'TRUE', 'TRUE', 'draft' if first else ''])
     mock = {'cartAddUrl': '/cart/add.js', 'cartUrl': '#bag', 'currency': 'USD', 'heading': 'Birthstone Ring',
-            'lede': 'Made to order in 14k. A birthstone for each wrap, and a diamond to finish.', 'naturalGrade': 'F-G colour, SI1 clarity',
+            'lede': 'Made to order in 14K gold with natural gemstones and your choice of natural or lab diamonds.', 'naturalGrade': 'F-G color, SI1 clarity',
             'prices': {'base': {k[0].upper() + c: prices[k][c] for k in ('natural', 'lab') for c, _ in CARAT_LABELS},
                        'upsize': prices['upsize'], 'plain': prices['plain'], 'twin': prices['twin']},
             'levels': variants,

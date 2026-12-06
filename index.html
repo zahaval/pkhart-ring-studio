@@ -167,6 +167,7 @@ img{display:block}
 .cuts{display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:6px}
 .cuts .tile img{max-width:none; width:100%; height:62px; aspect-ratio:auto; object-fit:contain}
 .sub{margin:14px 0 8px; font-size:10.5px; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-3)}
+.grade{margin:10px 0 0; font-size:12.5px; color:var(--ink-2)}
 .seg.text button{width:auto; padding:0 14px; font-family:var(--sans); font-size:12.5px; letter-spacing:.03em}
 
 .buy{display:flex; flex-direction:column; gap:14px}
@@ -177,7 +178,7 @@ img{display:block}
 .buy .note{margin:-6px 0 0; font-size:12.5px; color:var(--ink-2)}
 .btn[disabled]{opacity:.55; cursor:default}
 .buy .lead, .buy .more{margin:0; text-align:center; font-size:12.5px; color:var(--ink-2)}
-.buy .more{margin-top:-8px}
+.buy .more, .buy .lead + .lead{margin-top:-8px}
 .buy .more a{color:var(--ink); text-decoration:underline; text-underline-offset:3px}
 
 /* ---------- request modal ---------- */
@@ -225,7 +226,7 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
   <section class="panel">
     <div class="sheet" id="sheet" hidden><h2>This ring</h2><dl id="sheetList"></dl></div>
     <h1>Birthstone Ring</h1>
-    <p class="lede">Made to order in 14k. A birthstone for each wrap, and a diamond to finish.</p>
+    <p class="lede">Made to order in 14K gold with natural gemstones and your choice of natural or lab diamonds.</p>
 
     <div class="opt">
       <div class="opt-h"><span>Metal</span><span class="val" id="metalLabel"></span></div>
@@ -253,6 +254,7 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
       <p class="note" id="buyNote" hidden></p>
       <button class="btn solid wide" id="btnRequest">Request this ring</button>
       <p class="lead">Made to order, takes 2-4 weeks.</p>
+      <p class="lead" id="gradeLine" hidden></p>
       <p class="more">Want to customize further? <a id="moreLink" href="mailto:sales@pkhartjewels.com">Email us</a></p>
     </div>
   </section>
@@ -639,6 +641,7 @@ function renderBottom(){
     t.setAttribute('aria-pressed', String(b.on && b.lab === v));
     t.addEventListener('click', () => { b.lab = v; b.on = true; update(); });
   });
+  if (b.on && !b.lab) el('p', 'grade', bank, 'Natural diamonds are ' + GRADE + '.');
   const foot = el('div', 'bank-foot', bank);
   el('span', 'now', foot, bottomLabel());
   const links = el('span', 'links', foot);
@@ -705,6 +708,7 @@ function buildSpec(){
    variant that carries exactly that price. A ring the table has no price for (no bottom stone, for now), or a price
    the store has no variant at, is requested by email instead. */
 const UPSIZE = 7.5;
+const GRADE = (SHOP && SHOP.naturalGrade) || 'F-G color, SI1 clarity';   // shown beside the natural diamond
 const isBig = () => parseFloat(state.size) >= UPSIZE;
 const priceList = v => Array.isArray(v) ? v
   : (String(v == null ? '' : v).match(/\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?/g) || []).map(n => +n.replace(/,/g, ''));
@@ -739,6 +743,8 @@ function renderBuy(){
 }
 /* "Want to customize further": an email to the jeweller that already carries the ring as it stands. */
 function renderMore(){
+  const g = $('#gradeLine'), natural = state.bottom.on && !state.bottom.lab;
+  g.textContent = natural ? 'Natural diamonds are ' + GRADE + '.' : ''; g.hidden = !natural;
   $('#moreLink').href = 'mailto:sales@pkhartjewels.com?subject=' + encodeURIComponent('Customize my birthstone ring') +
     '&body=' + encodeURIComponent("What I'd like to change:\n\n\n" + buildSpec() + '\n\nMy name:\nMy phone:');
 }
