@@ -176,6 +176,9 @@ img{display:block}
 .pricebox .price{font-family:var(--serif); font-size:28px; font-weight:400; letter-spacing:.01em; text-transform:none; font-variant-numeric:lining-nums}
 .buy .note{margin:-6px 0 0; font-size:12.5px; color:var(--ink-2)}
 .btn[disabled]{opacity:.55; cursor:default}
+.buy .lead, .buy .more{margin:0; text-align:center; font-size:12.5px; color:var(--ink-2)}
+.buy .more{margin-top:-8px}
+.buy .more a{color:var(--ink); text-decoration:underline; text-underline-offset:3px}
 
 /* ---------- request modal ---------- */
 .modal-bg{position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; padding:24px; z-index:50}
@@ -249,6 +252,8 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
       <div class="pricebox" id="priceBox" hidden><span>Price</span><span class="price" id="price"></span></div>
       <p class="note" id="buyNote" hidden></p>
       <button class="btn solid wide" id="btnRequest">Request this ring</button>
+      <p class="lead">Made to order, takes 2-4 weeks.</p>
+      <p class="more">Want to customize further? <a id="moreLink" href="mailto:sales@pkhartjewels.com">Email us</a></p>
     </div>
   </section>
 </main>
@@ -541,7 +546,7 @@ function renderCounts(){
   }
   $('#countLabel').textContent = state.count + (state.count === 1 ? ' wrap' : ' wraps');
 }
-function update(){ save(); renderRing(); renderWraps(); renderBottom(); renderBuy(); }
+function update(){ save(); renderRing(); renderWraps(); renderBottom(); renderBuy(); renderMore(); }
 function choose(wrap, pick){
   state.picks[wrap] = pick;
   if (pick == null) state.twins[wrap] = false;
@@ -646,7 +651,7 @@ function focusRow(i){
   row.style.scrollMarginTop = phone ? ($('.stage-col').offsetHeight + 8) + 'px' : '16px';   // on phones the ring stays pinned on top
   row.scrollIntoView({block: phone ? 'start' : 'nearest', behavior:'smooth'});
 }
-function render(){ renderMetals(); renderCounts(); renderRing(); renderWraps(); renderBottom(); renderBuy(); preload(); }
+function render(){ renderMetals(); renderCounts(); renderRing(); renderWraps(); renderBottom(); renderBuy(); renderMore(); preload(); }
 
 /* fetch the other photos and stones in the background so every change is instant */
 function preload(){
@@ -732,6 +737,11 @@ function renderBuy(){
   if (cents && c.plain && P.plain > 0) parts.push('A plain wrap takes off ' + money(P.plain * 100) + '.');
   note(parts.join(' '));
 }
+/* "Want to customize further": an email to the jeweller that already carries the ring as it stands. */
+function renderMore(){
+  $('#moreLink').href = 'mailto:sales@pkhartjewels.com?subject=' + encodeURIComponent('Customize my birthstone ring') +
+    '&body=' + encodeURIComponent("What I'd like to change:\n\n\n" + buildSpec() + '\n\nMy name:\nMy phone:');
+}
 function orderDetails(){
   const d = {'Metal': METALS[state.metal].label};
   for (let i = 0; i < state.count; i++) d['Wrap ' + (i + 1)] = wrapLine(i);
@@ -763,7 +773,7 @@ async function addToBag(v){
     if (String(s) === String(state.size)) o.selected = true;
     sel.appendChild(o);
   }
-  sel.addEventListener('change', () => { state.size = sel.value; save(); renderBuy(); });
+  sel.addEventListener('change', () => { state.size = sel.value; save(); renderBuy(); renderMore(); });
 })();
 $('#btnRequest').addEventListener('click', () => {
   const v = variantNow();
