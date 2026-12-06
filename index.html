@@ -689,6 +689,8 @@ function buildSpec(){
   for (let i = 0; i < state.count; i++) lines.push('Wrap ' + (i + 1) + ': ' + wrapLine(i));
   lines.push('Bottom stone: ' + bottomLine());
   lines.push('Ring size: ' + state.size);
+  const cents = priceCents(isBig());
+  if (cents) lines.push('Price shown: ' + money(cents));
   lines.push('', 'See this ring: ' + ringLink());
   lines.push('', 'Designed in the PK HART Birthstone Ring Studio.');
   return lines.join('\n');
@@ -719,15 +721,15 @@ const money = cents => new Intl.NumberFormat('en-US', {style:'currency', currenc
 function note(text){ const n = $('#buyNote'); n.textContent = text || ''; n.hidden = !text; }
 function renderBuy(){
   if (!SHOP) return;
-  const v = variantNow(), btn = $('#btnRequest');
+  const cents = priceCents(isBig()), v = variantNow(), btn = $('#btnRequest');   // the price shows whenever the table has one; the bag also needs the store's variant at that price
   $('#priceBox').hidden = false;
-  $('#price').textContent = v ? money(v.price) : 'On request';
+  $('#price').textContent = cents ? money(cents) : 'On request';
   btn.disabled = false;
   btn.textContent = v ? 'Add to bag' : 'Request this ring';
   const P = SHOP.prices || {}, c = wrapCounts(), parts = [];
-  if (v && isBig() && P.upsize > 0) parts.push('Sizes ' + UPSIZE + ' to 10 add ' + money(P.upsize * 100) + '.');
-  if (v && c.twin && P.twin > 0) parts.push('Twins add ' + money(P.twin * 100) + ' a wrap.');
-  if (v && c.plain && P.plain > 0) parts.push('A plain wrap takes off ' + money(P.plain * 100) + '.');
+  if (cents && isBig() && P.upsize > 0) parts.push('Sizes ' + UPSIZE + ' to 10 add ' + money(P.upsize * 100) + '.');
+  if (cents && c.twin && P.twin > 0) parts.push('Twins add ' + money(P.twin * 100) + ' a wrap.');
+  if (cents && c.plain && P.plain > 0) parts.push('A plain wrap takes off ' + money(P.plain * 100) + '.');
   note(parts.join(' '));
 }
 function orderDetails(){

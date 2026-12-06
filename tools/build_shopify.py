@@ -87,7 +87,7 @@ liquid_data = """{
   "naturalGrade": {{ section.settings.natural_grade | json }},
   "prices": {"base": {"N030": {{ section.settings.price_n030 | json }}, "N070": {{ section.settings.price_n070 | json }}, "N100": {{ section.settings.price_n100 | json }}, "L030": {{ section.settings.price_l030 | json }}, "L070": {{ section.settings.price_l070 | json }}, "L100": {{ section.settings.price_l100 | json }}},
              "upsize": {{ section.settings.upsize | default: 0 | json }}, "plain": {{ section.settings.plain_off | default: 0 | json }}, "twin": {{ section.settings.twin_add | default: 0 | json }}},
-  "levels": { {%- for v in pkh_product.variants -%}"{{ v.price }}":{{ v.id }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} },
+  "levels": { {%- if pkh_product.tags contains 'ring-studio' -%}{%- for v in pkh_product.variants -%}"{{ v.price }}":{{ v.id }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%}{%- endif -%} },
   "assets": { {%- for f in pkh_files -%}{{ f | json }}:{{ 'pkh-ring-' | append: f | asset_url | json }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} }
 }"""
 CARAT_LABELS = [('030', '0.30 ct'), ('070', '0.70 ct'), ('100', '1.00 ct')]
@@ -105,7 +105,7 @@ def price_settings():
 schema = {
   "name": "Birthstone Ring Studio", "tag": "section", "class": "pkh-ring-studio-section",
   "settings": [
-    {"type": "product", "id": "product", "label": "Ring product", "info": "The product whose variants are the price levels the bag charges. Leave empty on a product template: the page's own product is used."},
+    {"type": "product", "id": "product", "label": "Ring product", "info": "The product whose variants are the price levels the bag charges. It must carry the tag ring-studio: any other product shows prices but sends a request instead of filling the bag. Leave empty on a product template: the page's own product is used."},
     {"type": "text", "id": "heading", "label": "Heading", "default": "Birthstone Ring"},
     {"type": "text", "id": "lede", "label": "Line under the heading", "default": "Made to order in 14k. A birthstone for each wrap, and a diamond to finish."},
     {"type": "text", "id": "natural_grade", "label": "Natural diamond quality", "info": "Added to the order for natural diamonds.", "default": "F-G colour, SI1 clarity"},
