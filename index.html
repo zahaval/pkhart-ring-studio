@@ -194,6 +194,15 @@ img{display:block}
 .spec{white-space:pre-wrap; background:var(--mist); padding:14px 16px; font-size:13px; margin:18px 0; line-height:1.65}
 .modal .actions{display:flex; gap:8px; flex-wrap:wrap}
 
+/* ---------- photos to swipe through ---------- */
+.gallery{border-top:1px solid var(--line-c); padding:44px 48px 56px; background:var(--paper)}
+.gallery-h{display:flex; align-items:baseline; justify-content:space-between; gap:20px; margin-bottom:22px}
+.gallery h2{font-size:30px; line-height:1.1}
+.gallery-nav{display:flex; gap:22px}
+.gallery-row{display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; -webkit-overflow-scrolling:touch; outline-offset:4px}
+.gallery-row::-webkit-scrollbar{display:none}
+.gallery-row img{flex:0 0 auto; display:block; height:min(460px, 60vh); width:auto; max-width:none; scroll-snap-align:start; background:var(--mist)}
+
 footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3)}
 
 /* ---------- phone ---------- */
@@ -207,6 +216,12 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
   .panel h1{font-size:34px}
   .tiles{gap:4px}
   footer.pagefoot{padding:20px}
+  .gallery{padding:28px 0 36px 20px}
+  .gallery-h{padding-right:20px; margin-bottom:16px}
+  .gallery h2{font-size:26px}
+  .gallery-nav{display:none}
+  .gallery-row{padding-right:20px}
+  .gallery-row img{height:min(62vw, 52vh); max-width:86vw; object-fit:cover}
 }
 </style>
 
@@ -259,6 +274,14 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
     </div>
   </section>
 </main>
+
+<section class="gallery" id="gallery" hidden>
+  <div class="gallery-h">
+    <h2 id="galleryTitle">More birthstone rings</h2>
+    <div class="gallery-nav" id="galleryNav" hidden><button class="link" type="button" id="galPrev">Back</button><button class="link" type="button" id="galNext">Next</button></div>
+  </div>
+  <div class="gallery-row" id="galleryRow" tabindex="0" aria-label="Photos of birthstone rings"></div>
+</section>
 
 <footer class="pagefoot">PK HART Fine Jewelry &middot; Lincolnwood, IL</footer>
 
@@ -748,6 +771,27 @@ function renderMore(){
   $('#moreLink').href = 'mailto:sales@pkhartjewels.com?subject=' + encodeURIComponent('Customize my birthstone ring') +
     '&body=' + encodeURIComponent("What I'd like to change:\n\n\n" + buildSpec() + '\n\nMy name:\nMy phone:');
 }
+/* Photos to swipe through, under the builder. In a store they are the ring product's own pictures (after the first,
+   which is the one the bag shows); on its own the page shows two of the jeweller's photos. */
+(function(){
+  const shots = SHOP ? (SHOP.gallery || []) : [
+    {src:'img/real-1.jpg', w:1200, h:878, alt:'Birthstone wrap rings, worn'},
+    {src:'img/real-2.jpg', w:500, h:480, alt:'Birthstone wrap ring, worn'}];
+  if (!shots.length) return;
+  const row = $('#galleryRow'), nav = $('#galleryNav');
+  if (SHOP && SHOP.galleryHeading) $('#galleryTitle').textContent = SHOP.galleryHeading;
+  shots.forEach(s => {
+    const i = el('img', '', row); i.loading = 'lazy'; i.decoding = 'async'; i.alt = s.alt || '';
+    if (s.w && s.h){ i.width = s.w; i.height = s.h; i.style.aspectRatio = s.w + ' / ' + s.h; }
+    i.src = s.src;
+  });
+  $('#gallery').hidden = false;
+  const step = dir => row.scrollBy({left: dir * Math.max(240, row.clientWidth * .8), behavior:'smooth'});
+  $('#galPrev').addEventListener('click', () => step(-1));
+  $('#galNext').addEventListener('click', () => step(1));
+  const fit = () => { nav.hidden = row.scrollWidth <= row.clientWidth + 2; };   // the buttons only when there is more than fits
+  fit(); addEventListener('resize', fit); row.addEventListener('load', fit, true);
+})();
 function orderDetails(){
   const d = {'Metal': METALS[state.metal].label};
   for (let i = 0; i < state.count; i++) d['Wrap ' + (i + 1)] = wrapLine(i);

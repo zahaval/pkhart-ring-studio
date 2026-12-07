@@ -21,6 +21,7 @@ html = (REPO / 'index.html').read_text()
 
 css = re.search(r'<style>\n(.*?)</style>', html, re.S).group(1)
 main = re.search(r'<main class="studio">.*?</main>', html, re.S).group(0)
+gallery = re.search(r'<section class="gallery" id="gallery" hidden>.*?</section>\n', html, re.S).group(0)
 modal = re.search(r'<div class="modal-bg" id="modalBg">.*?\n</div>\n', html, re.S).group(0)
 js = re.search(r'<script>\n(.*?)</script>', html, re.S).group(1)
 fonts = '\n'.join(re.findall(r'<link [^>]*fonts\.g[^>]*>', html))
@@ -37,7 +38,7 @@ css = swap(css, '.studio{display:grid; grid-template-columns:minmax(0,1.3fr) min
                 '.studio{display:grid; grid-template-columns:minmax(0,1.3fr) minmax(380px,1fr); max-width:1500px; margin:0 auto}')
 js = swap(js, 'const ROOT = document;', 'const ROOT = __root;')
 js = swap(js, 'const SHOP = null;', 'const SHOP = __shop;')
-for part in (css, main, modal, js):
+for part in (css, main, gallery, modal, js):
     assert '{%' not in part and '{{' not in part and '</script' not in part and '</template' not in part
 
 # ---- images, flat names
@@ -72,7 +73,7 @@ def page(id_expr, id_text, top, data, raw0, raw1):
 <style>
 {css}</style>
 {main}
-{modal}{raw1}</template>
+{gallery}{modal}{raw1}</template>
 <script>
 {BOOT % dict(id=id_expr, js=js, raw0=raw0, raw1=raw1)}
 </script>
@@ -87,6 +88,8 @@ liquid_data = """{
   "naturalGrade": {{ section.settings.natural_grade | json }},
   "prices": {"base": {"N030": {{ section.settings.price_n030 | json }}, "N070": {{ section.settings.price_n070 | json }}, "N100": {{ section.settings.price_n100 | json }}, "L030": {{ section.settings.price_l030 | json }}, "L070": {{ section.settings.price_l070 | json }}, "L100": {{ section.settings.price_l100 | json }}},
              "upsize": {{ section.settings.upsize | default: 0 | json }}, "plain": {{ section.settings.plain_off | default: 0 | json }}, "twin": {{ section.settings.twin_add | default: 0 | json }}},
+  "galleryHeading": {{ section.settings.gallery_heading | json }},
+  "gallery": [ {%- if pkh_product.tags contains 'ring-studio' -%}{%- for img in pkh_product.images offset: pkh_skip -%}{"src": {{ img | image_url: width: 1400 | json }}, "w": {{ img.width | json }}, "h": {{ img.height | json }}, "alt": {{ img.alt | default: pkh_product.title | json }}}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%}{%- endif -%} ],
   "levels": { {%- if pkh_product.tags contains 'ring-studio' -%}{%- for v in pkh_product.variants -%}"{{ v.price }}":{{ v.id }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%}{%- endif -%} },
   "assets": { {%- for f in pkh_files -%}{{ f | json }}:{{ 'pkh-ring-' | append: f | asset_url | json }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} }
 }"""
@@ -110,13 +113,19 @@ schema = {
     {"type": "text", "id": "lede", "label": "Line under the heading", "default": "Made to order in 14K gold with natural gemstones and your choice of natural or lab diamonds."},
     {"type": "text", "id": "natural_grade", "label": "Natural diamond quality", "info": "Shown beside the natural diamond and added to the order.", "default": "F-G color, SI1 clarity"},
     {"type": "range", "id": "sticky_top", "label": "Space for a sticky header", "min": 0, "max": 200, "step": 4, "default": 0, "unit": "px"}
-  ] + price_settings(),
+  ] + price_settings() + [
+    {"type": "header", "content": "Photos"},
+    {"type": "paragraph", "content": "The ring product's pictures show under the builder as a row to swipe through. The first picture is the one the bag and checkout show."},
+    {"type": "text", "id": "gallery_heading", "label": "Heading over the photos", "default": "More birthstone rings"},
+    {"type": "checkbox", "id": "gallery_first", "label": "Show the first picture in the row too", "default": False}
+  ],
   "presets": [{"name": "Birthstone Ring Studio"}]
 }
 section = ("{%- comment -%}\n  PK HART - Birthstone Ring Studio. Built by tools/build_shopify.py from the studio's index.html:\n"
   "  change it there and rebuild, not here. The price table is this section's settings (theme editor, Prices).\n"
   "  The studio works a ring's price out from it and puts in the bag the ring product's variant at that exact price.\n{%- endcomment -%}\n"
   "{%- assign pkh_product = section.settings.product | default: product -%}\n"
+  "{%- if section.settings.gallery_first -%}{%- assign pkh_skip = 0 -%}{%- else -%}{%- assign pkh_skip = 1 -%}{%- endif -%}\n"
   "{%- assign pkh_files = \"" + ','.join(names) + "\" | split: ',' -%}\n"
   + page('{{ section.id | json }}', '{{ section.id }}', '{{ section.settings.sticky_top }}', liquid_data, '{% raw %}', '{% endraw %}')
   + "{% schema %}\n" + json.dumps(schema, indent=2) + "\n{% endschema %}\n")
@@ -157,7 +166,9 @@ if prices:
             'lede': 'Made to order in 14K gold with natural gemstones and your choice of natural or lab diamonds.', 'naturalGrade': 'F-G color, SI1 clarity',
             'prices': {'base': {k[0].upper() + c: prices[k][c] for k in ('natural', 'lab') for c, _ in CARAT_LABELS},
                        'upsize': prices['upsize'], 'plain': prices['plain'], 'twin': prices['twin']},
-            'levels': variants,
+            'levels': variants, 'galleryHeading': 'More birthstone rings',
+            'gallery': [{'src': 'img/real-1.jpg', 'w': 1200, 'h': 878, 'alt': 'Birthstone wrap rings, worn'}, {'src': 'img/real-2.jpg', 'w': 500, 'h': 480, 'alt': 'Birthstone wrap ring, worn'},
+                        {'src': 'img/studio/ring-4.jpg', 'w': 900, 'h': 900, 'alt': 'Four-wrap ring'}, {'src': 'img/studio/ring-3.jpg', 'w': 900, 'h': 900, 'alt': 'Three-wrap ring'}],
             'assets': {n: 'img/' + n.replace('-', '/', 2) if n != 'bottom-shadow.png' else 'img/bottom/shadow.png' for n in names}}
     preview = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shop preview (local test only)</title>
