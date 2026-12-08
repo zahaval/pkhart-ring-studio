@@ -134,6 +134,149 @@ section = ("{%- comment -%}\n  PK HART - Birthstone Ring Studio. Built by tools/
 (out / 'theme/templates/product.ring-studio.json').write_text(json.dumps({"sections": {"main": {"type": "pkh-ring-studio", "settings": {}}}, "order": ["main"]}, indent=2) + '\n')
 print('section', len(section.encode()), 'bytes;', len(names), 'images')
 
+# ---- the bag: a second small section that draws each studio ring in the bag as it was designed.
+# The store's bag shows a product's one picture; a studio ring's bag line carries its own code (_Ring picture),
+# so this section redraws that line's picture from the code, with the studio's own tables and images.
+def const(name):
+    m = re.search(r'^const ' + name + r' = [\[{]\n.*?^[\]}];$', js, re.S | re.M) or re.search(r'^const ' + name + r'\b.*$', js, re.M)
+    assert m, name
+    return m.group(0)
+tables = '\n'.join(const(n) for n in ('STONE_BANK', 'CUTS', 'BOTTOM_BANK', 'METALS', 'STONE_R', 'RINGS', 'PHOTO',
+                                        'stoneSrc', 'seatSrc', 'ringSrc', 'bottomSrc', 'sideKey', 'lies', 'cutOf'))
+for rule in ('.gem{\n  position:absolute; transform:translate(-50%,-50%); aspect-ratio:1/1;',          # the bag draws with these same rules:
+             '.gem img{position:absolute; inset:0; width:100%; height:100%;',                           # if one changes in index.html, change CART_CSS to match
+             '.bgem{position:absolute; transform:translate(-50%,-50%);',
+             '.bgem .bshadow{left:-10%; width:120%; top:42%; height:78%}',
+             '.bgem .stone-img{left:50%; top:50%; height:auto}'):
+    assert rule in css, rule
+CART_CSS = (':host{display:block; position:relative; aspect-ratio:1/1; flex:none}'
+            '.ring-img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain}'
+            '.gem{position:absolute; transform:translate(-50%,-50%); aspect-ratio:1/1}'
+            '.gem img{position:absolute; inset:0; width:100%; height:100%}'
+            '.gem .seat{z-index:0}.gem .stone-img{z-index:1}'
+            '.bgem{position:absolute; transform:translate(-50%,-50%)}'
+            '.bgem img{position:absolute}'
+            '.bgem .bshadow{left:-10%; width:120%; top:42%; height:78%}'
+            '.bgem .stone-img{left:50%; top:50%; height:auto}')
+CART_JS = r"""(function(){
+  var dataEl = document.getElementById('pkh-ring-cart-data-' + %(id)s);
+  if (!dataEl) return;
+  var D = JSON.parse(dataEl.textContent);
+%(raw0)s
+const asset = path => D.assets[path.split('?')[0].replace(/^img\//, '').replace(/\//g, '-')];
+""" + tables + r"""
+/* A bag line's code, checked piece by piece: anything that is not a ring the studio can make is left alone. */
+function read(link){
+  let u; try { u = new URL(link, location.origin); } catch (e) { return null; }
+  if (u.origin !== location.origin) return null;
+  const c = u.searchParams.get('ring') || '';
+  const m = /^([a-z])-([1-5])-([0-9a-z]{5})-([01]{5})-([01])-([a-z]+)-(\d{3})-([01]{3})-([0-9.]{0,4})$/.exec(c);
+  if (!m || !METALS[m[1]] || !cutOf(m[6]) || !BOTTOM_BANK[m[6] + '-' + m[7]]) return null;
+  const picks = [...m[3]].map(ch => ch === 'x' ? null : parseInt(ch, 36));
+  if (!picks.every(p => p === null || (p >= 0 && p < STONE_BANK.length))) return null;
+  return {metal: m[1], count: +m[2], picks, twins: [...m[4]].map(ch => ch === '1'),
+          bottom: {on: m[5] === '1', cut: m[6], size: m[7], side: m[8][0] === '1', heartSide: m[8][1] === '1'},
+          href: u.pathname + '?ring=' + c};
+}
+/* The ring as the studio draws it: the band's photo, a stone (or twins) on each wrap, the bottom stone on the loose end of the wire. */
+function draw(s){
+  const host = document.createElement('span'), root = host.attachShadow({mode:'open'}), imgs = [];
+  const add = (tag, cls, parent) => { const n = document.createElement(tag); n.className = cls; parent.appendChild(n); return n; };
+  const pic = (cls, parent, src) => { const im = add('img', cls, parent); im.alt = ''; imgs.push([im, src]); return im; };
+  add('style', '', root).textContent = %(css)s;
+  const R = RINGS[s.count];
+  pic('ring-img', root, ringSrc(s.count, s.metal));
+  for (let i = 0; i < s.count; i++){
+    const p = s.picks[i], P = R.stones[i];
+    if (p == null) continue;
+    (s.twins[i] ? [[P[0], P[1]], [P[2], P[3]]] : [[P[0], P[1]]]).forEach(at => {
+      const g = add('span', 'gem', root);
+      g.style.left = (at[0] / PHOTO * 100) + '%%'; g.style.top = (at[1] / PHOTO * 100) + '%%'; g.style.width = (STONE_R * 3 / PHOTO * 100) + '%%';
+      pic('seat', g, seatSrc(s.metal)); pic('stone-img', g, stoneSrc(p, s.metal));
+    });
+  }
+  const b = s.bottom;
+  if (b.on){
+    const B = BOTTOM_BANK[b.cut + '-' + b.size], side = lies(b), F = R.bottom;
+    const vw = side ? B.h : B.w, vh = side ? B.w : B.h;
+    const bodyW = (side ? B.bh : B.bw) * F, bodyH = (side ? B.bw : B.bh) * F;
+    const cx = R.seat[0] - bodyW / 2;
+    const cy = Math.min(Math.max(R.seat[1] + R.drop * bodyH, R.top + bodyH / 2), PHOTO - 14 - vh * F / 2);
+    const g = add('span', 'bgem', root);
+    g.style.left = (cx / PHOTO * 100) + '%%'; g.style.top = (cy / PHOTO * 100) + '%%'; g.style.width = (vw * F / PHOTO * 100) + '%%'; g.style.aspectRatio = vw + ' / ' + vh;
+    pic('bshadow', g, asset('img/bottom/shadow.png'));
+    const im = pic('stone-img', g, bottomSrc(b.cut, b.size, s.metal));
+    im.style.width = (B.w / vw * 100) + '%%';
+    im.style.transform = 'translate(-50%%,-50%%)' + (side ? ' rotate(' + (cutOf(b.cut).spin || -90) + 'deg)' : '');
+  }
+  const ready = Promise.all(imgs.map(([im, src]) => new Promise((ok, no) => { if (!src) return no(); im.onload = ok; im.onerror = no; im.src = src; })));
+  return {host, ready};
+}
+const rows = document.querySelectorAll(D.row);
+if (rows.length !== D.count) return;                 // the bag is not laid out as expected: leave it as it is
+D.rings.forEach(r => {
+  const s = read(r.link), row = rows[r.line - 1], holder = row && row.querySelector(D.picture);
+  if (!s || !holder) return;
+  const old = holder.querySelector('img'), ring = draw(s);
+  ring.ready.then(() => {                            // the product's picture stays until the whole ring is ready to show
+    let share = 1;
+    if (old){ const a = old.getBoundingClientRect(), h = holder.getBoundingClientRect(); if (h.width > 0 && a.width > 0) share = Math.min(a.width, a.height) / h.width; }
+    ring.host.style.width = (share * 100) + '%%';
+    holder.replaceChildren(ring.host);
+    const was = holder.getAttribute('href');         // the line's links open this ring, not the last one designed
+    if (was) row.querySelectorAll('a[href]').forEach(a => { if (a.getAttribute('href') === was) a.setAttribute('href', s.href); });
+  }).catch(() => {});
+});
+%(raw1)s
+})();"""
+def cart_page(id_expr, data, raw0, raw1):
+    return ('<script type="application/json" id="pkh-ring-cart-data-' + id_expr[1] + '">' + data + '</script>\n<script>\n'
+            + CART_JS % dict(id=id_expr[0], css=json.dumps(CART_CSS), raw0=raw0, raw1=raw1) + '\n</script>\n')
+cart_data = """{
+  "row": {{ section.settings.row | json }},
+  "picture": {{ section.settings.picture | json }},
+  "count": {{ cart.items.size }},
+  "rings": [ {{ pkh_rings }} ],
+  "assets": { {%- for f in pkh_files -%}{{ f | json }}:{{ 'pkh-ring-' | append: f | asset_url | json }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%} }
+}"""
+cart_schema = {
+  "name": "Ring Studio bag pictures", "class": "pkh-ring-cart-section",
+  "settings": [
+    {"type": "paragraph", "content": "Shows nothing of its own. In the bag, a ring from the Birthstone Ring Studio gets the picture of the ring as it was designed, in place of the product's one picture."},
+    {"type": "text", "id": "row", "label": "One bag line (CSS selector)", "default": ".pk-cart-line"},
+    {"type": "text", "id": "picture", "label": "The picture's holder inside a line (CSS selector)", "default": ".pk-cart-img"}
+  ]
+}
+cart_section = ("{%- comment -%}\n  PK HART - Birthstone Ring Studio, in the bag. Built by tools/build_shopify.py from the studio's index.html: change it there and rebuild.\n"
+  "  A studio ring's bag line holds its design code (the _Ring picture detail). This redraws that line's picture as the ring that was designed.\n"
+  "  It prints nothing unless the bag holds such a ring, and leaves a line alone if anything about it is unexpected.\n{%- endcomment -%}\n"
+  "{%- capture pkh_rings -%}{%- for item in cart.items -%}{%- if item.product.tags contains 'ring-studio' -%}{%- for property in item.properties -%}"
+  "{%- if property.first == '_Ring picture' and property.last != blank -%}{\"line\": {{ forloop.parentloop.index }}, \"link\": {{ property.last | json }}},{%- endif -%}"
+  "{%- endfor -%}{%- endif -%}{%- endfor -%}{%- endcapture -%}\n"
+  "{%- assign pkh_rings = pkh_rings | strip -%}\n"
+  "{%- if pkh_rings != blank -%}\n"
+  "{%- assign pkh_last = pkh_rings | size | minus: 1 -%}{%- assign pkh_rings = pkh_rings | slice: 0, pkh_last -%}\n"
+  "{%- assign pkh_files = \"" + ','.join(names) + "\" | split: ',' -%}\n"
+  + cart_page(('{{ section.id | json }}', '{{ section.id }}'), cart_data, '{% raw %}', '{% endraw %}')
+  + "{%- endif -%}\n"
+  + "{% schema %}\n" + json.dumps(cart_schema, indent=2) + "\n{% endschema %}\n")
+assert '{%' not in CART_JS and '{{' not in CART_JS and '{%' not in tables and '{{' not in tables
+(out / 'theme/sections/pkh-ring-cart.liquid').write_text(cart_section)
+# a local test page for the bag pictures (not committed): serve the repo folder and open cart-preview.html?ring=<code>&ring=<code>
+local_assets = {n: 'img/' + n.replace('-', '/', 2) if n != 'bottom-shadow.png' else 'img/bottom/shadow.png' for n in names}
+(REPO / 'cart-preview.html').write_text("""<!doctype html><html lang="en"><meta charset="utf-8"><title>Bag preview (local test only)</title>
+<style>body{margin:0;background:#F7F5F1;font-family:serif} .pk-cart-line{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:24px;padding:28px}
+.pk-cart-img{display:flex;align-items:center;justify-content:center;aspect-ratio:4 / 5;background:#FFFFFF} .pk-cart-img img{width:88%;height:88%;object-fit:contain}
+.big .pk-cart-line{grid-template-columns:900px} .big .pk-cart-img{aspect-ratio:1/1} .big .pk-cart-img img{width:100%;height:100%}</style>
+<div id="lines"></div>
+<script>
+const q = new URLSearchParams(location.search), codes = q.getAll('ring'); if (q.get('big')) document.body.className = 'big';
+document.getElementById('lines').innerHTML = codes.map(c => '<div class="pk-cart-line"><a class="pk-cart-img" href="/products/x?variant=1"><img src="img/studio/product-5-wrap.jpg" alt=""></a><a class="pk-cart-name" href="/products/x?variant=1">' + c + '</a></div>').join('');
+const data = {row:'.pk-cart-line', picture:'.pk-cart-img', count: codes.length, rings: codes.map((c, i) => ({line: i + 1, link: location.origin + '/products/x?ring=' + c})), assets: """ + json.dumps(local_assets) + """};
+const s = document.createElement('script'); s.type = 'application/json'; s.id = 'pkh-ring-cart-data-test'; s.textContent = JSON.stringify(data); document.body.appendChild(s);
+</script>
+""" + '<script>\n' + CART_JS % dict(id='"test"', css=json.dumps(CART_CSS), raw0='', raw1='') + '\n</script></html>\n')
+
 if prices:
     # every price a ring can come to must have a variant; the list runs a little wider than that, in the same steps
     reach = set()
