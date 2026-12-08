@@ -358,15 +358,15 @@ const MAX_WRAPS = 5;
    edge, the wire's centre there]; top = as high as its top edge may go; drop = how far below the wire its centre hangs, as a share of its height. */
 const STONE_R = 34.4;
 const RINGS = {
-  1:{bottom:1.56, seat:[309,564], top:509, drop:0.19,
+  1:{bottom:1.56, seat:[566,517], top:462, drop:0.19,
      stones:[[446,324,523,320]]},
-  2:{bottom:1.5, seat:[385,605], top:551, drop:0.2,
+  2:{bottom:1.5, seat:[566,600], top:546, drop:0.2,
      stones:[[436,313,513,308],[278,438,355,429]]},
-  3:{bottom:1.56, seat:[281,609], top:570, drop:0.28,
+  3:{bottom:1.56, seat:[566,574], top:535, drop:0.28,
      stones:[[418,228,495,222],[274,370,351,357],[541,454,464,461]]},
   4:{bottom:1.52, seat:[566,619], top:554, drop:0.12,
      stones:[[416,206,493,204],[261,324,338,316],[537,415,460,419],[325,508,402,505]]},
-  5:{bottom:1.49, seat:[386,684], top:611, drop:0.1,
+  5:{bottom:1.49, seat:[566,671], top:598, drop:0.1,
      stones:[[431,161,508,161],[262,283,339,274],[542,367,465,370],[328,469,405,464],[649,556,572,559]]},
 };
 /* In a store, the store's page hands over SHOP: its image addresses, its cart, and the price of each ring.
@@ -378,7 +378,7 @@ const PHOTO = 900, STONE_BOX = 3;      // a stone image is 3x its stone's radius
 
 const stoneSrc  = (i, metal) => asset('img/stones/' + METALS[metal].dir + '/' + STONE_BANK[i].file + '?v=2');
 const seatSrc   = metal => asset('img/stones/' + METALS[metal].dir + '/seat.png?v=2');
-const ringSrc   = (n, metal) => asset('img/rings/' + METALS[metal].dir + '/ring-' + n + '.jpg?v=29');   // bump v when the photos change, so no one sees old photos under new placements
+const ringSrc   = (n, metal) => asset('img/rings/' + METALS[metal].dir + '/ring-' + n + '.jpg?v=30');   // bump v when the photos change, so no one sees old photos under new placements
 const bottomSrc = (cut, size, metal) => asset('img/bottom/' + METALS[metal].dir + '/' + cut + '-' + size + '.png');
 
 /* ============================ STATE ============================
