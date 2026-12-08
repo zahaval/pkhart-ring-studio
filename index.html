@@ -379,7 +379,7 @@ const PHOTO = 900, STONE_BOX = 3;      // a stone image is 3x its stone's radius
 const stoneSrc  = (i, metal) => asset('img/stones/' + METALS[metal].dir + '/' + STONE_BANK[i].file + '?v=2');
 const seatSrc   = metal => asset('img/stones/' + METALS[metal].dir + '/seat.png?v=2');
 const ringSrc   = (n, metal) => asset('img/rings/' + METALS[metal].dir + '/ring-' + n + '.jpg?v=30');   // bump v when the photos change, so no one sees old photos under new placements
-const bottomSrc = (cut, size, metal) => asset('img/bottom/' + METALS[metal].dir + '/' + cut + '-' + size + '.png');
+const bottomSrc = (cut, size, metal) => asset('img/bottom/' + METALS[metal].dir + '/' + cut + '-' + size + '.png?v=2');
 
 /* ============================ STATE ============================
    picks and twins keep a choice for all five wraps, so removing a wrap and adding it back
