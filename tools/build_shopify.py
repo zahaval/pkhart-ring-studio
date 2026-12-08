@@ -116,7 +116,7 @@ schema = {
   ] + price_settings() + [
     {"type": "header", "content": "Photos"},
     {"type": "paragraph", "content": "The ring product's pictures show under the builder as a row to swipe through. The first picture is the one the bag and checkout show."},
-    {"type": "text", "id": "gallery_heading", "label": "Heading over the photos", "default": "More birthstone rings"},
+    {"type": "text", "id": "gallery_heading", "label": "Heading over the photos", "default": "Birthstone ring gallery"},
     {"type": "checkbox", "id": "gallery_first", "label": "Show the first picture in the row too", "default": False}
   ],
   "presets": [{"name": "Birthstone Ring Studio"}]
@@ -309,7 +309,7 @@ if prices:
             'lede': 'Made to order in 14K gold with natural gemstones and your choice of natural or lab diamonds.', 'naturalGrade': 'F-G color, SI1 clarity',
             'prices': {'base': {k[0].upper() + c: prices[k][c] for k in ('natural', 'lab') for c, _ in CARAT_LABELS},
                        'upsize': prices['upsize'], 'plain': prices['plain'], 'twin': prices['twin']},
-            'levels': variants, 'galleryHeading': 'More birthstone rings',
+            'levels': variants, 'galleryHeading': 'Birthstone ring gallery',
             'gallery': [{'src': 'img/real-1.jpg', 'w': 1200, 'h': 878, 'alt': 'Birthstone wrap rings, worn'}, {'src': 'img/real-2.jpg', 'w': 500, 'h': 480, 'alt': 'Birthstone wrap ring, worn'},
                         {'src': 'img/studio/ring-4.jpg', 'w': 900, 'h': 900, 'alt': 'Four-wrap ring'}, {'src': 'img/studio/ring-3.jpg', 'w': 900, 'h': 900, 'alt': 'Three-wrap ring'}],
             'assets': {n: 'img/' + n.replace('-', '/', 2) if n != 'bottom-shadow.png' else 'img/bottom/shadow.png' for n in names}}

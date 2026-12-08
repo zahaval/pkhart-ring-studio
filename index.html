@@ -269,7 +269,7 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
       <p class="note" id="buyNote" hidden></p>
       <button class="btn solid wide" id="btnRequest">Request this ring</button>
       <p class="lead">Made to order, takes 2-4 weeks.</p>
-      <p class="lead" id="gradeLine" hidden></p>
+      <p class="lead">Fits snug, consider choosing 1/2 to full size up.</p>
       <p class="more">Want to customize further? <a id="moreLink" href="mailto:sales@pkhartjewels.com">Email us</a></p>
     </div>
   </section>
@@ -277,7 +277,7 @@ footer.pagefoot{border-top:1px solid var(--line-c); padding:22px 48px; font-size
 
 <section class="gallery" id="gallery" hidden>
   <div class="gallery-h">
-    <h2 id="galleryTitle">More birthstone rings</h2>
+    <h2 id="galleryTitle">Birthstone ring gallery</h2>
     <div class="gallery-nav" id="galleryNav" hidden><button class="link" type="button" id="galPrev">Back</button><button class="link" type="button" id="galNext">Next</button></div>
   </div>
   <div class="gallery-row" id="galleryRow" tabindex="0" aria-label="Photos of birthstone rings"></div>
@@ -766,8 +766,6 @@ function renderBuy(){
 }
 /* "Want to customize further": an email to the jeweller that already carries the ring as it stands. */
 function renderMore(){
-  const g = $('#gradeLine'), natural = state.bottom.on && !state.bottom.lab;
-  g.textContent = natural ? 'Natural diamonds are ' + GRADE + '.' : ''; g.hidden = !natural;
   $('#moreLink').href = 'mailto:sales@pkhartjewels.com?subject=' + encodeURIComponent('Customize my birthstone ring') +
     '&body=' + encodeURIComponent("What I'd like to change:\n\n\n" + buildSpec() + '\n\nMy name:\nMy phone:');
 }
